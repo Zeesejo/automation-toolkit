@@ -9,6 +9,7 @@ from rich.table import Table
 from rich import box
 from config import BACKUP_SOURCES, BACKUP_DEST, BACKUP_KEEP
 from modules.backup_storage import create_archive, prune_archives
+from modules.config_storage import update_config_file
 
 console = Console()
 
@@ -85,49 +86,25 @@ def show_backups():
     console.print(table)
 
 def add_source_interactive():
-    path = Prompt.ask("Enter the full path to the folder/file you want to back up")
-    src  = Path(path.strip())
+    path = Prompt.ask("Enter the full path to the folder/file you want to back up").strip()
+    if not path:
+        console.print("[red]Please enter a path.[/red]")
+        return
+    src = Path(path)
     if not src.exists():
         console.print(f"[red]Path does not exist: {src}[/red]")
         return
-    # Append to config
+
     import config
-    if path not in config.BACKUP_SOURCES:
-        config.BACKUP_SOURCES.append(path)
-        _rewrite_config(config)
-        console.print(f"[green]Added '{src}' to backup sources.[/green]")
-    else:
+    if path in config.BACKUP_SOURCES:
         console.print("[yellow]Already in backup sources.[/yellow]")
-
-def _rewrite_config(config):
-    sources_repr = "[\n"
-    for s in config.BACKUP_SOURCES:
-        sources_repr += f'    r"{s}",\n'
-    sources_repr += "]"
-    content = f'''"""Central config for the Automation Toolkit."""
-
-# --- Alert thresholds (%) ---
-THRESHOLDS = {{
-    "cpu_warn":  {config.THRESHOLDS["cpu_warn"]},
-    "ram_warn":  {config.THRESHOLDS["ram_warn"]},
-    "disk_warn": {config.THRESHOLDS["disk_warn"]},
-}}
-
-# --- File Organizer ---
-INBOX_FOLDER = "./inbox"
-
-# --- Stats Logger ---
-STATS_LOG_FILE = "./logs/system_stats.csv"
-
-# --- Scheduler intervals ---
-HEARTBEAT_SECONDS = {config.HEARTBEAT_SECONDS}
-REMINDER_MINUTES  = {config.REMINDER_MINUTES}
-
-# --- Backup ---
-BACKUP_SOURCES = {sources_repr}
-BACKUP_DEST    = r"{config.BACKUP_DEST}"
-BACKUP_KEEP    = {config.BACKUP_KEEP}   # max backups to keep per source
-'''
-    with open("config.py", "w") as f:
-        f.write(content)
-
+        return
+    sources = [*config.BACKUP_SOURCES, path]
+    try:
+        update_config_file(config.__file__, {"BACKUP_SOURCES": sources})
+    except (OSError, ValueError, SyntaxError) as exc:
+        console.print(f"[red]Config was not saved:[/red] {exc}")
+        return
+    # Keep the list object used by run_backup and the menu up to date.
+    config.BACKUP_SOURCES[:] = sources
+    console.print(f"[green]Added '{src}' to backup sources.[/green]")
