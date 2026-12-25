@@ -57,7 +57,7 @@ class BackupStorageTests(unittest.TestCase):
         with patch("modules.backup_storage.zipfile.ZipFile.write", side_effect=OSError("disk full")):
             with self.assertRaisesRegex(OSError, "disk full"):
                 create_archive(self.source, self.destination)
-        self.assertEqual(list(self.destination.iterdir()), [previous])
+        self.assertEqual([path.resolve() for path in self.destination.iterdir()], [previous])
         self.assert_member(previous, "Documents/report.txt", b"first source")
 
     def test_corrupt_archive_fails_verification_before_publication(self):
