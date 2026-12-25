@@ -81,6 +81,8 @@ The backup engine writes a unique temporary ZIP, checks member CRCs, and only th
 
 Edit `config.py` to customize everything — or use **menu option 7 (Edit Config)** at runtime:
 
+Menu edits and adding backup sources update only the selected value expressions in the imported config file. Custom paths, other settings, and comments outside the edited expressions are preserved. Values are safely escaped, syntax is validated, and the original file is replaced only after the new version is written successfully. Editable settings must have a single simple top-level assignment. Avoid editing the file externally while the toolkit is running; restart the toolkit after manual changes.
+
 ```python
 THRESHOLDS = {
     "cpu_warn":  80,   # Alert when CPU  >= 80%
@@ -125,5 +127,6 @@ This project is part of the open-source tooling maintained by **[Litends](https:
 ## License
 
 MIT License — free to use, modify, and distribute.
+
 
 

@@ -5,6 +5,7 @@ from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from rich import box
 import sys
+from modules.config_storage import update_config_file
 
 console = Console()
 
@@ -147,30 +148,16 @@ def _edit_config():
     hb   = ask_int("Heartbeat interval (seconds)", config.HEARTBEAT_SECONDS)
     rm   = ask_int("Reminder interval (minutes)",  config.REMINDER_MINUTES)
 
-    new_config = f'''"""Central config for the Automation Toolkit."""
-
-# --- Alert thresholds (%) ---
-THRESHOLDS = {{
-    "cpu_warn":  {cpu},
-    "ram_warn":  {ram},
-    "disk_warn": {disk},
-}}
-
-# --- File Organizer ---
-INBOX_FOLDER = "./inbox"
-
-# --- Stats Logger ---
-STATS_LOG_FILE = "./logs/system_stats.csv"
-
-# --- Scheduler intervals ---
-HEARTBEAT_SECONDS = {hb}
-REMINDER_MINUTES  = {rm}
-
-# --- Backup ---
-BACKUP_SOURCES = {repr(config.BACKUP_SOURCES)}
-BACKUP_DEST    = r".\\backups"
-BACKUP_KEEP    = {config.BACKUP_KEEP}
-'''
-    with open("config.py", "w") as f:
-        f.write(new_config)
+    thresholds = {**config.THRESHOLDS, "cpu_warn": cpu, "ram_warn": ram, "disk_warn": disk}
+    try:
+        update_config_file(config.__file__, {
+            "THRESHOLDS": thresholds, "HEARTBEAT_SECONDS": hb, "REMINDER_MINUTES": rm,
+        })
+    except (OSError, ValueError, SyntaxError) as exc:
+        console.print(f"[red]Config was not saved:[/red] {exc}")
+        return
+    config.THRESHOLDS.update(thresholds)
+    config.HEARTBEAT_SECONDS = hb
+    config.REMINDER_MINUTES = rm
     console.print("[bold green]Config saved! Restart for scheduler changes to take effect.[/bold green]")
+
