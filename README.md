@@ -75,6 +75,8 @@ automation-toolkit/
 
 ## Configuration
 
+The file organizer preserves existing files by selecting a numbered filename when necessary (for example, `report (1).txt`). It copies before removing the source, cleans up failed copies, and skips symbolic links or linked category paths. Do not organize files while another application is modifying them. Run its dependency-free regression tests with `python -m unittest discover -s tests -v`.
+
 Edit `config.py` to customize everything — or use **menu option 7 (Edit Config)** at runtime:
 
 ```python
@@ -121,3 +123,4 @@ This project is part of the open-source tooling maintained by **[Litends](https:
 ## License
 
 MIT License — free to use, modify, and distribute.
+
