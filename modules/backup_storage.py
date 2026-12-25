@@ -87,7 +87,9 @@ def prune_archives(
     """Limit only this source's identified archives; never prune legacy ZIPs."""
     if type(keep) is not int or keep < 1:
         raise ValueError("BACKUP_KEEP must be a positive integer.")
-    destination = Path(destination)
+    # Keep returned archive paths consistent with create_archive, including
+    # Windows short-path aliases (e.g. the runner's temporary directory).
+    destination = Path(destination).resolve()
     key = _source_key(Path(source))
     pattern = re.compile(
         rf"{re.escape(key)}_\d{{8}}_\d{{6}}_\d{{6}}_[a-zA-Z0-9_]+\.zip"
