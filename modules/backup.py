@@ -1,7 +1,6 @@
 """Auto-backup: zips source folders and saves timestamped archives."""
 import os
 import zipfile
-import shutil
 from datetime import datetime
 from pathlib import Path
 from rich.console import Console
@@ -9,37 +8,27 @@ from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from rich import box
 from config import BACKUP_SOURCES, BACKUP_DEST, BACKUP_KEEP
+from modules.backup_storage import create_archive, prune_archives
 
 console = Console()
 
 def _zip_folder(src: Path, dest_dir: Path) -> Path:
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    zip_name  = f"{src.name}_{timestamp}.zip"
-    zip_path  = dest_dir / zip_name
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        if src.is_file():
-            zf.write(src, src.name)
-        else:
-            for file in src.rglob("*"):
-                if file.is_file():
-                    zf.write(file, file.relative_to(src.parent))
-    return zip_path
+    return create_archive(src, dest_dir)
 
-def _prune_old_backups(dest_dir: Path, src_name: str):
+def _prune_old_backups(dest_dir: Path, source: Path, protected: Path):
     """Keep only the N most recent backups for a given source."""
-    existing = sorted(dest_dir.glob(f"{src_name}_*.zip"), key=os.path.getmtime)
-    while len(existing) > BACKUP_KEEP:
-        oldest = existing.pop(0)
-        oldest.unlink()
+    for oldest in prune_archives(dest_dir, source, BACKUP_KEEP, protected=protected):
         console.print(f"  [dim]Pruned old backup: {oldest.name}[/dim]")
 
 def run_backup(sources=None):
     dest = Path(BACKUP_DEST)
-    dest.mkdir(parents=True, exist_ok=True)
 
-    targets = sources or BACKUP_SOURCES
+    targets = BACKUP_SOURCES if sources is None else sources
     if not targets:
         console.print("[yellow]No backup sources configured. Edit BACKUP_SOURCES in config.py[/yellow]")
+        return
+    if type(BACKUP_KEEP) is not int or BACKUP_KEEP < 1:
+        console.print("[red]BACKUP_KEEP must be a positive integer.[/red]")
         return
 
     total_size = 0
@@ -51,11 +40,18 @@ def run_backup(sources=None):
             console.print(f"  [yellow]Skipping (not found): {src}[/yellow]")
             continue
         console.print(f"  [cyan]Backing up:[/cyan] {src} ...")
-        zip_path = _zip_folder(src, dest)
+        try:
+            zip_path = _zip_folder(src, dest)
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            console.print(f"  [red]Backup failed for {src}:[/red] {exc}")
+            continue
         size_kb  = zip_path.stat().st_size / 1024
         total_size += size_kb
         backed_up.append((src.name, zip_path.name, f"{size_kb:.1f} KB"))
-        _prune_old_backups(dest, src.name)
+        try:
+            _prune_old_backups(dest, src, zip_path)
+        except OSError as exc:
+            console.print(f"  [yellow]Backup saved, but old backups could not be pruned:[/yellow] {exc}")
 
     if backed_up:
         table = Table(box=box.SIMPLE, show_header=True, header_style="bold magenta")
@@ -134,3 +130,4 @@ BACKUP_KEEP    = {config.BACKUP_KEEP}   # max backups to keep per source
 '''
     with open("config.py", "w") as f:
         f.write(content)
+
