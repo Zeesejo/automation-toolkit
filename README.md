@@ -77,6 +77,8 @@ automation-toolkit/
 
 The file organizer preserves existing files by selecting a numbered filename when necessary (for example, `report (1).txt`). It copies before removing the source, cleans up failed copies, and skips symbolic links or linked category paths. Do not organize files while another application is modifying them. Run its dependency-free regression tests with `python -m unittest discover -s tests -v`.
 
+The backup engine writes a unique temporary ZIP, checks member CRCs, and only then publishes the completed archive. Retention uses an identifier derived from the resolved source path, so same-named folders are kept separate. Legacy archives without that identifier are never automatically pruned. Keep `BACKUP_DEST` outside every backed-up directory; symbolic links and special files are not included. Close applications that modify the source during backup and avoid concurrent backup runs to the same destination: CRC checks detect ZIP corruption, not an inconsistent live-data snapshot, and do not replace restore testing.
+
 Edit `config.py` to customize everything — or use **menu option 7 (Edit Config)** at runtime:
 
 ```python
@@ -123,4 +125,5 @@ This project is part of the open-source tooling maintained by **[Litends](https:
 ## License
 
 MIT License — free to use, modify, and distribute.
+
 
